@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>City Pulse | VisionX Neural Mesh</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; overflow: hidden; background: #f4f7f6; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; z-index: 1; }
+
+        .control-panel {
+            position: absolute; top: 20px; right: 20px; z-index: 1000;
+            background: rgba(255, 255, 255, 0.98); padding: 20px; border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2); width: 320px; border: 1px solid #e0e0e0;
+        }
+
+        h3 { margin: 0 0 10px 0; color: #2c3e50; display: flex; align-items: center; gap: 8px; }
+        .status-bar { font-size: 11px; margin-bottom: 15px; display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 10px;}
+        
+        /* Form Styling */
+        .form-group { background: #f9f9f9; padding: 12px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #eee; }
+        input[type="text"] { 
+            width: 92%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; 
+            margin-bottom: 8px; font-family: inherit;
+        }
+
+        button.action-btn { 
+            width: 100%; padding: 12px; margin-top: 5px; border: none; 
+            border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.3s;
+        }
+
+        .btn-primary { background: #3498db; color: white; }
+        .btn-ghost { background: #f8f9fa; color: #333; border: 1px solid #ddd; margin-top: 10px; }
+        .btn-visionx { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; box-shadow: 0 4px 10px rgba(108, 92, 231, 0.3); }
+        button:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        #gravity-feed { 
+            margin-top: 15px; padding-top: 10px; border-top: 1px solid #eee; 
+            max-height: 180px; overflow-y: auto; font-size: 13px;
+        }
+        .feed-item { padding: 8px 0; border-bottom: 1px solid #f9f9f9; display: flex; justify-content: space-between; align-items: center; }
+        .score-tag { font-weight: bold; color: #e74c3c; background: #ffeeee; padding: 2px 8px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div class="control-panel">
+    <h3>City Pulse Engine</h3>
+    
+    <div class="status-bar">
+        <span>Mesh: <b style="color:#3498db">COMMAND MODE</b></span>
+        <span>Nodes: <b>128 Active</b></span>
+    </div>
+
+    <div class="form-group">
+        <input type="text" id="complaint-input" placeholder="Enter issue (e.g. Water Leak)...">
+        <button class="action-btn btn-primary" onclick="submitComplaint()">File Complaint</button>
+    </div>
+
+    <button class="action-btn btn-visionx" onclick="syncVisionX()">Sync VisionX AR HUD</button>
+    <button class="action-btn btn-ghost" onclick="simulateAPI()">Verify Node (Ghost Witness)</button>
+
+    <div id="gravity-feed">
+        <b style="color: #7f8c8d; text-transform: uppercase; font-size: 10px; letter-spacing: 1px;">Live Urgency Triage Feed</b>
+        <div id="feed-list"></div>
+    </div>
+    
+    <p style="font-size: 9px; color: #bdc3c7; margin-top: 20px; text-align: center;">
+        VisionX Backend Mesh v2.7 | Privacy-First Spatial Engine
+    </p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // 1. Initialize Map
+    const map = L.map('map', { zoomControl: false }).setView([11.0168, 76.9558], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+    L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+    // 2. Incident Data & Logic [cite: 2026-03-02]
+    const zones = [
+        { type: "Water Main Burst", lat: 11.0184, lng: 76.9740, reports: 52, hours: 1, verified: true },
+        { type: "Pothole Cluster", lat: 11.0240, lng: 76.9440, reports: 12, hours: 48, verified: false },
+        { type: "Grid Failure", lat: 11.0120, lng: 76.9620, reports: 28, hours: 3, verified: true },
+        { type: "Sanitation Block", lat: 11.0350, lng: 76.9580, reports: 8, hours: 12, verified: false }
+    ];
+
+    function calculateGravity(z) {
+        return Math.floor((z.reports * 10 + z.hours * 1.8) * (z.verified ? 2.5 : 1.0));
+    }
+
+    // 3. New Submission Logic
+    function submitComplaint() {
+        const input = document.getElementById('complaint-input');
+        const issue = input.value;
+        
+        if (issue) {
+            // Smart Interaction: Masking location for privacy
+            alert(`Filing Node: "${issue}"\nAction: Masking location for privacy.\nStatus: Adding to Neural Mesh triage.`);
+            
+            // Add to our list for the session (mock adding to the feed)
+            zones.push({ type: issue, lat: 11.0200, lng: 76.9600, reports: 1, hours: 0, verified: false });
+            
+            input.value = "";
+            renderMap();
+        } else {
+            alert("Please describe the issue first.");
+        }
+    }
+
+    // 4. Spatial Rendering
+    function renderMap() {
+        map.eachLayer(layer => { if(layer instanceof L.Circle) map.removeLayer(layer); });
+
+        zones.forEach(z => {
+            const score = calculateGravity(z);
+            const color = score > 350 ? '#e74c3c' : score > 100 ? '#f39c12' : '#2ecc71';
+            
+            const circle = L.circle([z.lat, z.lng], {
+                color: color, fillColor: color, fillOpacity: 0.4, radius: 250
+            }).addTo(map);
+
+            circle.bindPopup(`
+                <b>${z.type}</b><br>
+                Urgency Score: <span class="score-tag">${score}</span><br>
+                System Status: ${z.verified ? 'Verified Node' : 'Awaiting Ghost Witness'} [cite: 2026-03-02]
+            `);
+        });
+        updateFeed();
+    }
+
+    function updateFeed() {
+        const list = document.getElementById('feed-list');
+        list.innerHTML = "";
+        const sorted = [...zones].sort((a,b) => calculateGravity(b) - calculateGravity(a));
+        sorted.forEach(z => {
+            list.innerHTML += `<div class="feed-item">
+                <span>${z.type}</span>
+                <span class="score-tag">${calculateGravity(z)}</span>
+            </div>`;
+        });
+    }
+
+    // 5. Action Simulations
+    function simulateAPI() {
+        alert("Ghost Witness API: Cross-referencing IoT sensor mesh...");
+        setTimeout(() => alert("Verification confirmed. Gravity Scores updated."), 800);
+    }
+
+    function syncVisionX() {
+        alert("VisionX Sync: Pushing prioritized coordinates to Smart Glasses AR HUD.");
+    }
+
+    renderMap();
+</script>
+</body>
+</html>
